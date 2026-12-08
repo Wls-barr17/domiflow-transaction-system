@@ -17,6 +17,13 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('auth-expired', expired);
   }, []);
 
+  // Log out locally the moment the token expires instead of waiting for a 401.
+  useEffect(() => {
+    if (!user) return undefined;
+    const check = setInterval(() => { if (!tokenStore.get()) setUser(null); }, 30000);
+    return () => clearInterval(check);
+  }, [user]);
+
   const login = async (email, password) => {
     const res = await api.post('/auth/login', { email, password });
     tokenStore.set(res.token);

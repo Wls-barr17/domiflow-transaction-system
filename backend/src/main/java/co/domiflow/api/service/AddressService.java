@@ -1,7 +1,6 @@
 package co.domiflow.api.service;
 
-import static co.domiflow.api.ApiErrors.ApiException;
-
+import co.domiflow.api.error.ApiException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

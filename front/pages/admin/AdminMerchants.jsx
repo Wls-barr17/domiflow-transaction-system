@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
 import { EMAIL_RE, money } from '../../lib/format';
 import Button from '../../components/ui/AppButton';
+import { passwordError } from '../../lib/constants';
 import Input from '../../components/ui/Input';
 import { ErrorState, Loading, PageHeader } from '../../components/ui/States';
 import SmartImage from '../../components/ui/SmartImage';
@@ -20,7 +21,7 @@ export default function AdminMerchants() {
   const errs = {
     name: f.name.trim().length < 3 ? 'Nombre del comercio obligatorio' : '', category: !f.category.trim() ? 'Indica la categoría (Pizza, Sushi…)' : '',
     ownerName: f.ownerName.trim().length < 3 ? 'Nombre del propietario obligatorio' : '', ownerEmail: !EMAIL_RE.test(f.ownerEmail) ? 'Correo no válido' : '',
-    ownerPassword: f.ownerPassword.length < 8 ? 'Mínimo 8 caracteres' : '',
+    ownerPassword: passwordError(f.ownerPassword),
   };
   const save = async () => {
     setTouched(true);

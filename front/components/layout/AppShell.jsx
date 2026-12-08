@@ -8,6 +8,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { api } from '../../lib/api';
 import { homeFor } from '../../lib/constants';
 import AppFooter from './AppFooter';
+import ThemeSwitcher from '../ui/ThemeSwitcher';
 
 const NAV = {
   CLIENTE: [['/cliente', 'Comercios', true], ['/cliente/pedidos', 'Mis pedidos']],
@@ -55,14 +56,14 @@ export default function AppShell() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-semibold">Saltar al contenido</a>
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur" data-testid="app-header">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          <Link to={homeFor(user.role)} className="flex items-center gap-2 font-display text-lg font-extrabold">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-700 text-white"><Bike className="h-5 w-5" aria-hidden="true" /></span>
+          <Link to={homeFor(user.role)} className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight text-slate-900">
+            <span className="brand-mark"><Bike className="h-5 w-5" aria-hidden="true" /></span>
             DomiFlow
           </Link>
           {user.role === 'CLIENTE' && <div className="relative min-w-0">
-            <button type="button" aria-haspopup="listbox" aria-expanded={addressMenuOpen} onClick={() => setAddressMenuOpen((open) => !open)} className="flex max-w-40 items-center gap-2 rounded-2xl bg-[#fff3ef] px-2 py-2 text-left text-xs font-bold text-[#57463f] hover:bg-[#ffe9e1] sm:max-w-56 sm:px-3 sm:text-sm lg:max-w-64" data-testid="delivery-address-selector">
-              <MapPin className="h-4 w-4 shrink-0 text-[#ed5331]" />
-              <span className="min-w-0"><small className="block text-[10px] font-semibold uppercase tracking-wide text-[#897e77]">Entregar en · cambiar</small><span className="block truncate">{currentAddress ? `${currentAddress.street}${currentAddress.neighborhood ? `, ${currentAddress.neighborhood}` : ''}` : 'Elige una dirección'}</span></span>
+            <button type="button" aria-haspopup="listbox" aria-expanded={addressMenuOpen} onClick={() => setAddressMenuOpen((open) => !open)} className="flex max-w-40 items-center gap-2 rounded-2xl bg-brand-50 px-2 py-2 text-left text-xs font-bold text-slate-700 hover:bg-brand-100 sm:max-w-56 sm:px-3 sm:text-sm lg:max-w-64" data-testid="delivery-address-selector">
+              <MapPin className="h-4 w-4 shrink-0 text-brand-600" />
+              <span className="min-w-0"><small className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500">Entregar en · cambiar</small><span className="block truncate">{currentAddress ? `${currentAddress.street}${currentAddress.neighborhood ? `, ${currentAddress.neighborhood}` : ''}` : 'Elige una dirección'}</span></span>
             </button>
             {addressMenuOpen && <div className="absolute left-0 top-full z-50 mt-2 w-80 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl" role="listbox" aria-label="Direcciones de entrega">
               {addresses.loading && <p className="px-3 py-2 text-sm text-slate-600">Cargando direcciones…</p>}
@@ -84,6 +85,7 @@ export default function AppShell() {
                 {count > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-brand-700 px-1 text-xs font-bold text-white">{count}</span>}
               </Link>
             )}
+            <ThemeSwitcher />
             <Link to="/notificaciones" aria-label={`Notificaciones, ${unread} sin leer`} data-testid="nav-notifications" className="relative rounded-full p-2.5 hover:bg-slate-100">
               <Bell className="h-5 w-5" aria-hidden="true" />
               {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-red-700 px-1 text-xs font-bold text-white">{unread}</span>}

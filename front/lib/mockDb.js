@@ -374,8 +374,21 @@ r('PATCH', '/deliveries/:id/status', ({ db, me, params, body }) => {
   return enrichDelivery(db, d);
 }, { roles: ['REPARTIDOR', 'ADMINISTRADOR'] });
 
+// Demo mode never talks to Wompi: the provider is reported as not configured
+// and the hosted checkout session is refused with a clear message.
+r('GET', '/payments/provider', () => ({ provider: 'WOMPI', environment: 'demo', configured: false }));
+r('POST', '/orders/:id/payments/wompi/session', () => fail(503, 'Wompi no está disponible en el modo demostración. Conecta el backend para probar pagos.'));
+
 // ----- Administrador -----
 const ADM = { roles: ['ADMINISTRADOR'] };
+r('GET', '/admin/payments', ({ db }) => [...db.orders].reverse().slice(0, 100).map((o) => ({
+  id: `pay-${o.id}`, orderId: o.id, orderCode: o.code,
+  customerName: db.users.find((u) => u.id === o.customerId)?.name,
+  merchantName: merchantOf(db, o.merchantId)?.name,
+  method: o.paymentMethod, amount: o.total, status: o.paymentStatus,
+  transactionReference: `DEMO-${o.code}`, providerTransactionId: null, paymentMethodType: null,
+  provider: 'SIMULADO', createdAt: o.createdAt, attemptNumber: 1,
+})), ADM);
 r('GET', '/admin/stats', ({ db }) => ({
   users: db.users.length, merchants: db.merchants.length, orders: db.orders.length,
   revenue: db.orders.filter((o) => o.status === 'ENTREGADO').reduce((s, o) => s + o.total, 0),

@@ -1,190 +1,254 @@
-# DomiFlow — domicilios para Bogotá
+# DomiFlow — delivery marketplace for Bogotá
 
-DomiFlow reúne una experiencia de compra para clientes, operación para comercios y repartidores y un CRM para administración. La interfaz usa una identidad cálida y propia, con referencias a Chapinero, Usaquén y Cedritos. Los comercios del modo demostración son ficticios.
+DomiFlow is a full-stack delivery platform: a shopping experience for customers, operational dashboards for merchants and couriers, and a CRM for administrators. Orders, inventory, coupons, deliveries and payments (Wompi Sandbox) are handled end-to-end by a Spring Boot API on top of PostgreSQL (Supabase).
 
-## Arquitectura..
+The user interface is in Spanish (it targets Bogotá, Colombia). All merchants in the demo data are fictional.
 
+![DomiFlow landing page, Coral theme](docs/screenshots/landing-coral.png)
+
+## Table of contents
+
+- [Highlights](#highlights)
+- [Screenshots](#screenshots)
+- [Themes](#themes)
+- [Architecture](#architecture)
+- [Security](#security)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [API overview](#api-overview)
+- [Useful commands](#useful-commands)
+- [Deployment checklist](#deployment-checklist)
+- [License](#license)
+
+## Highlights
+
+- **Four role-based workspaces** — customer (`/cliente`), merchant (`/comercio`), courier (`/repartidor`) and administrator/CRM (`/admin`), each with its own navigation and route guard.
+- **Transactional orders** — row-level locking of inventory, product snapshots, stock movements, coupon redemption limits and an explicit order/delivery state machine.
+- **Payments** — Wompi Sandbox hosted checkout with server-side SHA-256 integrity signatures and verified webhooks. The redirect URL is never trusted as proof of payment.
+- **Maps** — delivery addresses with Google Places autocomplete, browser geolocation and a live map preview.
+- **Five themes + system mode** — Coral, Bosque, Océano (light) and Noche, Aurora (dark), applied to every screen without per-page code.
+- **Browser-only demo mode** — run the whole UI with no backend or database (`VITE_USE_MOCK=true`).
+
+## Screenshots
+
+| Customer catalog (Coral) | Customer catalog (Noche, dark) |
+|---|---|
+| ![Catalog in the Coral theme](docs/screenshots/catalog-coral.png) | ![Catalog in the Noche dark theme](docs/screenshots/catalog-noche.png) |
+
+| Admin CRM (Aurora, dark) | Merchant dashboard (Océano) |
+|---|---|
+| ![Admin dashboard in the Aurora theme](docs/screenshots/admin-aurora.png) | ![Merchant dashboard in the Océano theme](docs/screenshots/merchant-oceano.png) |
+
+| Courier workspace (Noche) | Sign in (Aurora) |
+|---|---|
+| ![Courier deliveries in the Noche theme](docs/screenshots/courier-noche.png) | ![Sign-in page in the Aurora theme](docs/screenshots/signin-aurora.png) |
+
+| Theme picker | Mobile (Coral) |
+|---|---|
+| ![Theme picker popover](docs/screenshots/theme-picker.png) | <img src="docs/screenshots/mobile-catalog-coral.png" alt="Mobile catalog" width="260" /> |
+
+More captures live in [`docs/screenshots/`](docs/screenshots/).
+
+## Themes
+
+| Theme | Mode | Personality |
+|---|---|---|
+| **Coral** (default) | Light | Warm coral and cream |
+| **Bosque** | Light | Fresh emerald on stone |
+| **Océano** | Light | Calm blue on slate |
+| **Noche** | Dark | Warm dark with coral accents |
+| **Aurora** | Dark | Deep navy with violet accents |
+| **Sistema** | Auto | Follows the OS light/dark preference live |
+
+Users switch themes from the palette button in the header, on the sign-in pages, or under **Mi perfil → Apariencia**. The choice is stored per device and synced across open tabs; an inline script in `index.html` applies it before the first paint, so there is no flash of the wrong theme.
+
+**How it works.** `tailwind.config.js` maps every colour utility (`bg-white`, `text-slate-700`, `bg-green-100`, `bg-brand-600`…) to a CSS variable such as `--c-slate-700`. `front/scripts/generate-themes.mjs` writes those variables for each theme into `front/styles/themes.css`. Dark themes invert each scale (50 ↔ 950, 100 ↔ 900…), so every "light background + dark text" pair keeps its contrast without touching components. To add a theme, append an entry to the `THEMES` array in the generator, add its id to the inline script in `index.html`, and run `npm run themes` (also run automatically by `npm run build`).
+
+## Architecture
 
 ```text
 .
-├── front/                                  # React 18 + Vite: aplicación web, sin carpeta src/
-│   ├── components/                         # Componentes compartidos y sistema visual
-│   ├── context/                            # Sesión, carrito, notificaciones y toast
-│   ├── hooks/                              # Hooks de interfaz
-│   ├── lib/                                # Cliente API, mapas, formatos y datos demo
-│   ├── pages/                              # Vistas de cliente, comercio, reparto y CRM
-│   ├── services/                           # Servicios de datos de interfaz
-│   ├── types/                              # Tipos compartidos
-│   ├── App.jsx                             # Rutas y permisos por rol
-│   └── styles.css                          # Estilos globales y tokens visuales
-├── backend/                                # API REST Spring Boot 3 + Java 17
-│   ├── src/main/java/co/domiflow/api/
-│   │   ├── controller/                     # Auth, direcciones, catálogo y pedidos
-│   │   ├── service/                        # Reglas de negocio y transacciones
-│   │   ├── security/                       # JWT, filtro y política de acceso
-│   │   ├── MarketplaceController.java      # CRM, comercios, notificaciones y entregas
-│   │   └── ApiErrors.java                  # Errores HTTP consistentes
-│   ├── src/main/resources/db/schema.sql    # Esquema PostgreSQL para Supabase
-│   └── pom.xml
-├── diagrama-clases-dao.puml                 # Clases de dominio, DAO y multiplicidades
-├── diagrama-componentes.puml                # Capas y dependencias de la arquitectura
-├── .gitignore                              # Ignora secretos locales y artefactos
-└── README.md
+├── front/                         React 18 + Vite + Tailwind
+│   ├── components/                Shared UI (layout, buttons, inputs, theme switcher…)
+│   ├── context/                   Auth, cart, notifications, toasts, theme
+│   ├── hooks/                     Data fetching (useFetch with polling)
+│   ├── lib/                       API client, constants, formatters, maps, theme, demo DB
+│   ├── pages/                     cliente/, comercio/, repartidor/, admin/, auth/, shared/
+│   ├── scripts/generate-themes.mjs
+│   ├── styles/themes.css          Generated theme tokens
+│   └── App.jsx                    Routes and role guards
+├── backend/                       Spring Boot 3.3 + Java 17 REST API
+│   └── src/main/java/co/domiflow/api/
+│       ├── controller/            Thin HTTP layer, one controller per domain
+│       ├── dto/                   Validated request records (@Valid)
+│       ├── service/               Business rules and transactions (JdbcTemplate)
+│       ├── security/              JWT, filter chain, rate limiting, password policy
+│       ├── error/                 Global exception handling with consistent JSON errors
+│       └── common/                Roles, input parsing and JSON helpers
+│   └── src/test/java/             JWT, rate limiter, password policy, Wompi signature and security-rule tests
+├── supabase-import/               Schema, upgrade script and demo seed for Supabase
+├── docs/screenshots/              README images
+├── DEMO_ACCOUNTS.md               Demo credentials
+└── LICENSE
 ```
 
-Las credenciales locales van en `front/.env` y `backend/.env`. Los archivos `.env.example` documentan sus nombres; nunca guardes secretos reales en Git.
+**Backend layers.** Controllers only translate HTTP ⇄ validated request records and delegate to services. Services own SQL and `@Transactional` boundaries. Domains: auth/profile, catalog & coupons, addresses, orders, payments (Wompi), merchant portal (`/my/**`), deliveries/couriers, notifications and admin/CRM.
 
-## Modelo de datos PostgreSQL
+**Data model.** `backend/src/main/resources/db/schema.sql` is the canonical PostgreSQL schema (identity, addresses, merchants, schedules, catalog, inventory, promotions, coupons, orders, payments, deliveries, notifications and ratings, with foreign keys, constraints, indexes, triggers and views). `supabase-import/00_schema_supabase.sql` is the same schema for Supabase's SQL editor; `01_upgrade_existing.sql` upgrades an older DomiFlow database in place.
 
-El esquema inicial cubre identidad, direcciones, comercios, horarios, catálogo, inventario, promociones, cupones, pedidos, pagos, entregas, notificaciones y calificaciones. Incluye claves foráneas, restricciones, índices, funciones, triggers y vistas. Las fotos se guardan como URL HTTPS en `app_users.avatar_url`, `merchants.image_url` y `products.image_url`; el almacenamiento de imágenes no requiere una API de catálogo externa.
+**Frontend.** React Router route guards (`RequireAuth`, `RoleGate`) mirror the API's role rules for UX; the API is always the source of truth. `lib/api.js` is the single HTTP client and transparently switches to the in-browser demo database when `VITE_USE_MOCK=true`.
 
-El [diagrama UML de clases y DAO](diagrama-clases-dao.puml) muestra atributos, operaciones de persistencia y multiplicidades entre entidades, con composición para relaciones dueño-detalle como pedido e ítems. El [diagrama de componentes](diagrama-componentes.puml) presenta la arquitectura por capas. Los DAO del primer diagrama representan la separación recomendada: actualmente los servicios ejecutan consultas mediante `JdbcTemplate`.
+## Security
 
-El SQL de `backend/src/main/resources/db/schema.sql` es la fuente canónica. Su copia en `supabase-import/00_schema_supabase.sql` está destinada al SQL Editor de Supabase. `supabase-import/01_upgrade_existing.sql` solo actualiza el esquema PostgreSQL anterior de DomiFlow y conserva sus filas; no convierte el DDL MySQL de `rappi.db`.
+Backend:
 
-## Requisitos
+- Stateless JWT (HS256) with issuer, audience, `jti` and expiry checks; the secret must be at least 32 bytes and placeholder secrets are rejected at startup. Every request re-reads the user's role and active flag from the database, so deactivation and role changes take effect immediately.
+- Role rules enforced twice: URL-level rules in `SecurityConfig` (`/api/admin/**` → admin, `/api/my/**` → merchant, `/api/courier/**` → courier…) and ownership checks inside services (a customer can only read their orders, a merchant only their products, a courier only their deliveries).
+- Only `GET` catalog routes, `GET /payments/provider`, `POST` login/register, the Wompi webhook and `/actuator/health` are public.
+- BCrypt (cost 12) password hashing, a password policy (8–72 chars, at least one letter and one digit) and constant-time login that does not reveal whether an email exists.
+- In-memory rate limiting, returning `429` with `Retry-After`: login (10 failures / 15 min per email + IP, 50 per IP), registration (5 / hour per IP) and coupon validation (30 / min per user). It is per instance; use a shared store such as Redis if you scale out.
+- Validated request records (`@Valid`) for admin and merchant endpoints; parameterised SQL everywhere.
+- Security headers on every response (HSTS, CSP `default-src 'none'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP/CORP) and `Cache-Control: no-store` on the API.
+- List endpoints are capped (orders and deliveries 200, admin users 500) and query parameters such as order status are validated.
+- Consistent JSON errors; stack traces and internal messages are never returned.
+- Wompi: amounts are computed on the server, the integrity signature is generated server-side, and webhook checksums are compared in constant time before any order or payment is updated.
+- CORS restricted to configured origins; no cookies are used, so there is no CSRF surface.
 
-- Node.js 18 o posterior y npm.
-- Java 17 y Maven.
-- Proyecto Supabase con acceso a su base PostgreSQL.
+Frontend:
 
-## Modo demostración opcional
+- No cookies (`credentials: 'omit'`); expired JWTs are discarded client-side and the session ends automatically.
+- Request timeouts and friendly handling of `401`/`429`.
+- Post-login redirects only to internal paths allowed for the user's role (no open redirects).
+- Images are rendered only from `https://` URLs, with `referrerPolicy="no-referrer"`.
+- Secrets never live in `VITE_*` variables; only the restricted Google Maps browser key does.
+- Dev/preview servers send `nosniff`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy` headers.
 
-Desde `front/`:
+## Getting started
 
-```powershell
-Copy-Item .env.example .env
+### Requirements
+
+- Node.js 18+ and npm
+- Java 17 and Maven 3.9+
+- A Supabase project (or any PostgreSQL 14+ database) for the full stack
+
+### Option A — browser-only demo (fastest)
+
+```bash
+cd front
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+# set VITE_USE_MOCK=true in .env
 npm install
 npm run dev
 ```
 
-El modo demo usa datos guardados en el navegador y **no llama al backend ni escribe en Supabase**. Para activarlo manualmente, configura `VITE_USE_MOCK=true` en `front/.env`. Para el flujo normal conectado al backend, conserva `VITE_USE_MOCK=false` (valor del `.env.example`). Los usuarios y comercios de esta sección solo existen en el modo demo. Contraseña de demostración: `Demo1234`.
+Open http://localhost:5173 and sign in with any account from [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md) (section 2, password `Demo1234`). Demo mode stores data in `localStorage` and never calls the API or Supabase. Payments are disabled in this mode.
 
-| Rol | Correos disponibles |
+### Option B — full stack
+
+1. **Database.** In Supabase → SQL Editor run `supabase-import/00_schema_supabase.sql` (new project) **or** `01_upgrade_existing.sql` (existing DomiFlow database — back it up first; never run both). Then run `02_media_and_demo_seed.sql` to load fictional merchants, products, inventory, coupons and demo users.
+2. **API.**
+
+   ```bash
+   cd backend
+   cp .env.example .env        # fill in the values, see Configuration
+   mvn spring-boot:run         # http://localhost:8080
+   ```
+
+3. **Web app.**
+
+   ```bash
+   cd front
+   cp .env.example .env        # keep VITE_USE_MOCK=false
+   npm install
+   npm run dev                 # http://localhost:5173, /api is proxied to :8080
+   ```
+
+4. Sign in with the seeded accounts in [DEMO_ACCOUNTS.md](DEMO_ACCOUNTS.md) (section 1). Each role is redirected to its own workspace after login.
+
+## Configuration
+
+### `backend/.env`
+
+| Variable | Description |
 |---|---|
-| Cliente | `cliente@demo.com` |
-| Comercio | `comercio@demo.com`, `comercio2@demo.com`, `comercio3@demo.com`, `mercado@demo.com`, `farmacia@demo.com` |
-| Repartidor | `repartidor@demo.com`, `repartidor2@demo.com` |
-| Administrador / CRM | `admin@demo.com` |
+| `SUPABASE_DB_URL` | JDBC URL from Supabase → *Session pooler*, e.g. `jdbc:postgresql://HOST:5432/postgres?sslmode=require` |
+| `SUPABASE_DB_USER` / `SUPABASE_DB_PASSWORD` | Database user and password (not an API key) |
+| `JWT_SECRET` | Random secret, at least 32 bytes (e.g. `openssl rand -base64 48`) |
+| `JWT_EXPIRATION_HOURS` | Token lifetime (default 8) |
+| `DB_POOL_SIZE` | Hikari pool size |
+| `FRONTEND_ORIGIN` | Allowed CORS origin(s), comma-separated (`*` is rejected) |
+| `FORWARD_HEADERS_STRATEGY` | `none` by default; `native` only behind a trusted reverse proxy |
+| `WOMPI_ENVIRONMENT` | `sandbox` (the only supported value) |
+| `WOMPI_PUBLIC_KEY`, `WOMPI_INTEGRITY_SECRET`, `WOMPI_EVENTS_SECRET` | Wompi Sandbox keys (`pub_test_…`, `test_integrity_…`, `test_events_…`) |
 
-Cupones de demostración: `BIENVENIDO10` y `PROMO5000`.
+See [`backend/.env.example`](backend/.env.example) for the full list. Never put database passwords, `service_role` keys or Wompi secrets in the frontend.
 
-## Conectar Supabase y ejecutar el backend
+### `front/.env`
 
-1. `rappi.db` era un script DDL de MySQL sin registros de pedidos ni usuarios. Para un proyecto Supabase nuevo, ejecuta [`supabase-import/00_schema_supabase.sql`](supabase-import/00_schema_supabase.sql) desde **SQL Editor**. Si ya existe la base anterior de DomiFlow y quieres conservar datos, haz un backup y ejecuta [`supabase-import/01_upgrade_existing.sql`](supabase-import/01_upgrade_existing.sql) en su lugar. No ejecutes ambos.
-2. Ejecuta [`supabase-import/02_media_and_demo_seed.sql`](supabase-import/02_media_and_demo_seed.sql) después del esquema o de la migración. Agrega campos de fotos y crea datos ficticios idempotentes: 20 restaurantes, 4 mercados, 4 droguerías, 10 productos por comercio, inventario, horarios, cupones, perfiles de demo y una dirección inicial de cliente. No importes también los CSV de promociones si corres este seed; los códigos ya se crean aquí. Los comercios son ficticios y no representan establecimientos reales.
-3. Desde la carpeta `backend/`, crea el archivo local de configuración:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-4. Edita `backend/.env` con los datos de **Session pooler** del panel Supabase. Usa el usuario y puerto exactos que muestra el panel:
-
-   ```dotenv
-   SUPABASE_DB_URL=jdbc:postgresql://HOST_DEL_SESSION_POOLER:5432/postgres?sslmode=require
-   SUPABASE_DB_USER=USUARIO_DEL_SESSION_POOLER
-   SUPABASE_DB_PASSWORD=la_contrasena_de_base_de_datos
-   JWT_SECRET=un_secreto_aleatorio_largo_de_al_menos_32_bytes
-   JWT_EXPIRATION_HOURS=12
-   DB_POOL_SIZE=5
-   FRONTEND_ORIGIN=http://localhost:5173
-   ```
-
-   `SUPABASE_DB_PASSWORD` es la contraseña de PostgreSQL, no una API key. Si la URL JDBC lleva `?user=...&password=...`, elimina esos parámetros y utiliza las variables separadas mostradas arriba.
-
-5. En una terminal, desde `backend/`, inicia Spring Boot:
-
-   ```powershell
-   mvn spring-boot:run
-   ```
-
-   La API queda en `http://localhost:8080`; la configuración carga automáticamente el `backend/.env`.
-
-6. En otra terminal, desde `front/`, edita `front/.env`:
-
-   ```dotenv
-   VITE_USE_MOCK=false
-   VITE_API_URL=/api
-   VITE_GOOGLE_MAPS_API_KEY=
-   ```
-
-   Vite reenvía las llamadas `/api` a Spring Boot en `localhost:8080`. Reinicia Vite después de cambiar variables `VITE_*`.
-
-7. Puedes usar las cuentas del seed para entrar en cada panel:
-
-   | Rol | Correo | Contraseña |
-   |---|---|---|
-   | Cliente | `cliente.demo@domiflow.test` | `DomiDemo2026!` |
-   | Administrador / CRM | `admin.demo@domiflow.test` | `DomiDemo2026!` |
-   | Domiciliario | `domiciliario.demo@domiflow.test` | `DomiDemo2026!` |
-   | Comercio ejemplo R01 | `comercio.r01@domiflow.test` | `DomiDemo2026!` |
-
-   Los otros propietarios usan `comercio.r02@domiflow.test` hasta `comercio.r20@domiflow.test`, `comercio.m01`–`m04` y `comercio.d01`–`d04`, con el mismo dominio y contraseña. Son cuentas compartidas para desarrollo; cambia o elimina todas antes de publicar la aplicación.
-
-El cliente usa `/cliente`, el administrador `/admin`, el domiciliario `/repartidor` y los propietarios `/comercio`; después del login la app dirige cada rol a su panel. El login solo muestra correo y contraseña. Para probar pagos, crea el pedido como cliente y continúa al checkout Sandbox de Wompi; cada intento y su confirmación se guardan en `payment_attempts` y `payments`.
-
-## Dónde configurar las claves
-
-### Supabase
-
-Los datos de conexión van únicamente en [`backend/.env`](backend/.env.example), que se crea copiando el ejemplo. La API utiliza `SUPABASE_DB_URL`, `SUPABASE_DB_USER` y `SUPABASE_DB_PASSWORD` para abrir la conexión PostgreSQL. No pongas la contraseña de base de datos, `service_role` ni secretos en `front/.env`, en React o en este README. La aplicación no necesita una clave Supabase anon/public para su conexión JDBC.
-
-### Google Maps
-
-La clave del navegador va en `front/.env`, en `VITE_GOOGLE_MAPS_API_KEY`. Reinicia Vite al cambiarla. En Google Cloud habilita facturación, **Maps JavaScript API** y **Places API (New)**. En restricciones HTTP agrega `http://localhost:5173/*` y limita la clave a esas APIs. La dirección también ofrece ubicación del dispositivo por geolocalización del navegador y permite escribir manualmente; el GPS necesita permiso del navegador. Al seleccionar una dirección con Maps o guardar coordenadas GPS, el perfil y checkout muestran el mapa centrado en el punto exacto de entrega. Las claves `VITE_*` son visibles en el navegador, por eso deben estar restringidas. Consulta la [guía oficial del widget Places](https://developers.google.com/maps/documentation/javascript/place-autocomplete-new) y la [configuración de facturación de Maps JavaScript API](https://developers.google.com/maps/documentation/javascript/usage-and-billing).
-
-No envíes tus claves en el chat: configúralas directamente en esos archivos locales. Los `.env` están ignorados por Git.
-
-### Wompi
-
-El checkout del proyecto está preparado para Wompi **Sandbox**. Crea/activa tu comercio en el [dashboard de Wompi](https://comercios.wompi.co/) y selecciona el ambiente de pruebas. Copia las llaves de prueba con prefijos `pub_test_`, `test_integrity_` y `test_events_` en `backend/.env` usando los nombres que ya están allí. El checkout web no necesita la llave privada `prv_test_`; no pongas secretos de integridad/eventos ni llaves privadas en el frontend. Los prefijos y ambientes se describen en la [documentación oficial](https://docs.wompi.co/docs/colombia/ambientes-y-llaves/).
-
-El flujo ya implementado funciona así: Spring crea un intento único, toma el valor autoritativo del pedido, lo convierte a centavos y crea la firma SHA-256; React redirige al formulario oficial de Wompi Checkout. Wompi notifica el resultado a `POST /api/webhooks/wompi`; Spring valida el checksum del evento y solo entonces actualiza `orders`, `payments` y `payment_attempts`. La URL de retorno solo muestra el estado y no se usa como prueba de pago. Ver [Checkout Web](https://docs.wompi.co/docs/colombia/widget-checkout-web/) y [validación de webhooks](https://docs.wompi.co/docs/colombia/eventos/).
-
-Para recibir webhooks cuando desarrollas en local, publica temporalmente el puerto `8080` mediante un túnel HTTPS (por ejemplo, ngrok o Cloudflare Tunnel) y configura en el dashboard de Sandbox la URL pública terminada en `/api/webhooks/wompi`. El túnel debe estar activo durante la prueba. Usa los [datos oficiales de prueba de Sandbox](https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/). En la cuenta, habilita los medios de pago que quieres probar.
-
-Sandbox permite hacer transacciones de prueba sin mover dinero. La integración/uso no significa que los pagos reales sean gratis: Wompi publica para el Plan Avanzado una tarifa de **2,65% + $700 COP + IVA por transacción exitosa**; el IVA se aplica sobre la comisión. El Plan Gateway no cobra comisión de Wompi, pero requiere negociar las tarifas con el medio de pago/Bancolombia. Confirma el plan y las tarifas vigentes directamente con [Wompi](https://soporte.wompi.co/hc/es-419/articles/360020957133--Cu%C3%A1les-son-los-planes-y-tarifas-que-maneja-la-plataforma-Wompi).
-
-## Funciones incluidas en la API
-
-- Registro, inicio de sesión y perfil con JWT y contraseñas BCrypt.
-- Control de permisos y propiedad de registros; se valida la cuenta activa y el rol vigente contra la base de datos en las peticiones autenticadas.
-- Catálogo público, detalle de comercios, productos y validación de cupones.
-- Direcciones propias con barrio/localidad y coordenadas de Maps; el perfil y el checkout muestran el mapa centrado en la dirección de entrega seleccionada.
-- Creación transaccional de pedidos, comprobación y bloqueo de inventario, snapshots de productos, checkout Wompi Sandbox con firma y webhook verificado, historial, seguimiento y calificaciones.
-- Operación de comercios, productos, categorías, repartos, disponibilidad de repartidores y notificaciones.
-- Cupones y promociones consultados desde tablas relacionadas; la redención queda asociada al pedido y respeta vigencia, comercio opcional y límite de usos.
-- Endpoints de CRM para indicadores, cuentas, empleados, comercios y asignación de entregas.
-
-La configuración incluida solo admite Sandbox y no procesa dinero real. Antes de habilitar producción hay que revisar credenciales, HTTPS, URL de eventos, CORS, políticas de reembolsos y conciliación.
-
-## Comandos útiles
-
-Desde `front/`:
-
-- `npm run dev`: servidor local de desarrollo.
-- `npm run build`: compilación de producción en `front/dist/`.
-- `npm run preview`: vista previa de la compilación.
-- `npm run typecheck`: verificación TypeScript.
-
-Desde `backend/`:
-
-- `mvn spring-boot:run`: iniciar API local.
-- `mvn package`: empaquetar la aplicación.
-
-## API principal
-
-Todas las rutas llevan el prefijo `/api`. Las rutas protegidas reciben `Authorization: Bearer <token>`.
-
-| Dominio | Rutas representativas |
+| Variable | Description |
 |---|---|
-| Sesión | `POST /auth/register`, `POST /auth/login`, `GET/PATCH /auth/me` |
-| Catálogo | `GET /categories`, `GET /merchants`, `GET /merchants/{id}`, `POST /cart/validate` |
-| Direcciones | `GET/POST /addresses`, `PUT/DELETE /addresses/{id}` |
-| Pedidos y pagos | `GET/POST /orders`, `GET /orders/{id}`, `PATCH /orders/{id}/status`, `POST /orders/{id}/payments/wompi/session`, `GET /payments/provider`, `POST /webhooks/wompi`, `POST /orders/{id}/rating` |
-| Comercio | `/my/merchant`, `/my/products`, `/my/categories`, `GET /orders`, `PATCH /orders/{id}/status` |
-| Reparto | `GET /deliveries`, `POST /deliveries/{id}/take`, `PATCH /deliveries/{id}/status` |
-| CRM | `/admin/stats`, `/admin/users`, `/admin/merchants`, `/admin/employees`, `/admin/deliveries`, `/admin/payments` |
+| `VITE_USE_MOCK` | `true` for the browser-only demo, `false` to use the API |
+| `VITE_API_URL` | API base path, `/api` by default |
+| `VITE_DEV_API_TARGET` | Where the Vite dev server proxies `/api` (default `http://localhost:8080`) |
+| `VITE_GOOGLE_MAPS_API_KEY` | Browser key with **Maps JavaScript API** and **Places API (New)** enabled, restricted by HTTP referrer |
 
-El estado de la API se consulta en `GET /actuator/health` (ruta pública, sin detalles internos).
+### Wompi Sandbox
+
+Create a merchant in the [Wompi dashboard](https://comercios.wompi.co/), switch to the test environment and copy the test keys into `backend/.env`. The flow:
+
+1. The API creates a unique payment attempt, takes the authoritative order total, converts it to cents and signs it (SHA-256 integrity signature).
+2. The browser is redirected to Wompi's hosted checkout.
+3. Wompi calls `POST /api/webhooks/wompi`; the API verifies the event checksum and only then updates `orders`, `payments` and `payment_attempts`.
+
+To receive webhooks locally, expose port `8080` through an HTTPS tunnel (ngrok, Cloudflare Tunnel…) and set `https://<tunnel>/api/webhooks/wompi` as the events URL in the Sandbox dashboard. Use Wompi's [Sandbox test data](https://docs.wompi.co/docs/colombia/datos-de-prueba-en-sandbox/). Details: [`backend/WOMPI_SANDBOX_SETUP.md`](backend/WOMPI_SANDBOX_SETUP.md). Sandbox never moves real money; review Wompi's current plans and fees before going to production.
+
+## API overview
+
+All routes are prefixed with `/api`. Protected routes expect `Authorization: Bearer <token>`.
+
+| Domain | Representative routes | Access |
+|---|---|---|
+| Session | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `PUT /profile` | Public / authenticated |
+| Catalog | `GET /categories`, `GET /merchants`, `GET /merchants/{id}`, `POST /cart/validate`, `GET /coupons/validate` | Public `GET` / authenticated |
+| Addresses | `GET/POST /addresses`, `PUT/DELETE /addresses/{id}`, `PATCH /addresses/{id}/default` | Owner |
+| Orders & payments | `GET/POST /orders`, `GET /orders/{id}`, `PATCH /orders/{id}/status`, `POST /orders/{id}/rating`, `POST /orders/{id}/payments/wompi/session`, `GET /payments/provider`, `POST /webhooks/wompi` | Role + ownership |
+| Merchant portal | `/my/merchant`, `/my/products`, `/my/products/{id}/stock`, `/my/categories` | Merchant |
+| Deliveries | `GET /deliveries`, `POST /deliveries/{id}/take`, `PATCH /deliveries/{id}/status`, `PATCH /courier/availability` | Courier (status: courier or admin) |
+| Notifications | `GET /notifications`, `PATCH /notifications/{id}/read`, `PATCH /notifications/read-all` | Authenticated |
+| CRM | `/admin/stats`, `/admin/users`, `/admin/merchants`, `/admin/employees`, `/admin/couriers`, `/admin/deliveries`, `/admin/payments` | Administrator |
+
+Errors always use the shape `{ "message": "…" }` (plus `errors` for validation failures and `outOfStock` for stock conflicts). Health check: `GET /actuator/health` (public, no details).
+
+## Useful commands
+
+| Where | Command | What it does |
+|---|---|---|
+| `front/` | `npm run dev` | Development server |
+| `front/` | `npm run build` | Regenerate themes and build to `front/dist/` |
+| `front/` | `npm run themes` | Regenerate `styles/themes.css` |
+| `front/` | `npm run typecheck` | TypeScript check |
+| `front/` | `npm run preview` | Serve the production build |
+| `backend/` | `mvn spring-boot:run` | Run the API |
+| `backend/` | `mvn test` | Run the backend test suite |
+| `backend/` | `mvn package` | Build the executable JAR |
+
+## Deployment checklist
+
+- Serve both apps over HTTPS and set `FRONTEND_ORIGIN` to the real web origin(s).
+- Generate a fresh `JWT_SECRET`; rotate or delete every demo account from the seed.
+- If the API runs behind a reverse proxy, set `FORWARD_HEADERS_STRATEGY=native` so rate limiting sees real client IPs — only when the proxy overwrites `X-Forwarded-For`.
+- Serve the web build with a Content Security Policy, for example (the hash covers the inline theme script in `index.html`; recompute it if you edit that script):
+
+  ```text
+  default-src 'self'; script-src 'self' 'sha256-kMjiYr9ttrvAw6B4rlIU3ztQpENax6u7SP/3Hwkoufo=' https://maps.googleapis.com;
+  style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com;
+  img-src 'self' https: data:; connect-src 'self' https://*.googleapis.com;
+  form-action 'self' https://checkout.wompi.co; frame-ancestors 'none'; base-uri 'self'
+  ```
+
+- Restrict the Google Maps key by referrer and API.
+- Move Wompi to production keys only after reviewing refunds, reconciliation and webhook monitoring.
+
+## License
+
+Released under the [MIT License](LICENSE).
