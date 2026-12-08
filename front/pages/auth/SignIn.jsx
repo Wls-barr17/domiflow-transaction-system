@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, Bike, Eye, EyeOff, LogIn } from 'lucide-react';
 import Input from '../../components/ui/Input';
-import Button from '../../components/ui/Button';
+import Button from '../../components/ui/AppButton';
 import { useAuth } from '../../context/AuthContext';
-import { homeFor } from '../../lib/constants';
-import { EMAIL_RE } from '../../lib/utils';
+import { homeFor, safeRedirect } from '../../lib/constants';
+import ThemeSwitcher from '../../components/ui/ThemeSwitcher';
+import { EMAIL_RE } from '../../lib/format';
 
 // Inspirado en "sign-in" de 21st.dev
 export default function SignIn() {
@@ -33,7 +34,7 @@ export default function SignIn() {
     setError('');
     try {
       const u = await login(email, password);
-      nav(loc.state?.from || homeFor(u.role), { replace: true });
+      nav(safeRedirect(loc.state?.from, u.role), { replace: true });
     } catch (ex) {
       setError(ex.message);
     } finally {
@@ -42,11 +43,12 @@ export default function SignIn() {
   };
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="flex items-center justify-center px-4 py-10">
+    <div className="grid min-h-screen bg-canvas lg:grid-cols-2">
+      <div className="relative flex items-center justify-center px-4 py-10">
+        <ThemeSwitcher className="absolute right-4 top-4" />
         <form onSubmit={submit} noValidate className="w-full max-w-sm" data-testid="signin-form">
           <Link to="/" className="mb-8 inline-flex items-center gap-2 font-display text-xl font-extrabold">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-700 text-white"><Bike className="h-5 w-5" aria-hidden="true" /></span>DomiFlow
+            <span className="brand-mark"><Bike className="h-5 w-5" aria-hidden="true" /></span>DomiFlow
           </Link>
           <h1 className="text-3xl font-extrabold">Inicia sesión</h1>
           <p className="mt-1 text-slate-600">Ingresa tus datos para continuar.</p>
@@ -70,9 +72,9 @@ export default function SignIn() {
 
         </form>
       </div>
-      <div className="relative hidden overflow-hidden bg-slate-950 lg:block" aria-hidden="true">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgba(249,115,22,.55),transparent_55%),radial-gradient(circle_at_80%_80%,rgba(244,63,94,.45),transparent_50%)]" />
-        <div className="relative flex h-full flex-col justify-end p-12 text-white">
+      <div className="relative hidden overflow-hidden bg-[#140f0d] lg:block" aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,rgb(var(--c-brand-500)/.55),transparent_55%),radial-gradient(circle_at_80%_80%,rgb(var(--c-rose-500)/.45),transparent_50%)]" />
+        <div className="relative flex h-full flex-col justify-end p-12 text-[#fffaf7]">
           <p className="font-display text-5xl font-extrabold leading-tight">Cada pedido,<br />un paso a la vez.</p>
         </div>
       </div>

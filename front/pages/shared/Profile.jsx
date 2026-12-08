@@ -10,6 +10,7 @@ import Modal from '../../components/ui/Modal';
 import DeliveryAddressMap from '../../components/ui/DeliveryAddressMap';
 import { EmptyState, ErrorState, Loading, PageHeader } from '../../components/ui/States';
 import { isGoogleMapsConfigured, loadGoogleMaps } from '../../lib/googleMaps';
+import { ThemeOptions } from '../../components/ui/ThemeSwitcher';
 
 function AddressForm({ initial, onSaved, onCancel }) {
   const toast = useToast();
@@ -115,7 +116,7 @@ export default function Profile() {
         <PageHeader title="Mi perfil" subtitle={`${user.email} · ${user.role.toLowerCase()}`} />
         <div className="grid max-w-xl gap-4 rounded-2xl border border-slate-200 bg-white p-5">
           <div className="flex items-center gap-4">
-            {avatarUrl ? <img src={avatarUrl} alt="Vista previa de tu foto de perfil" className="h-16 w-16 rounded-full object-cover" onError={(event) => { event.currentTarget.hidden = true; }} /> : <span className="grid h-16 w-16 place-items-center rounded-full bg-orange-100 text-xl font-extrabold text-orange-900">{name.trim().split(/\s+/).slice(0,2).map((part) => part[0]).join('').toUpperCase()}</span>}
+            {/^https:\/\//i.test(avatarUrl) ? <img src={avatarUrl} alt="Vista previa de tu foto de perfil" className="h-16 w-16 rounded-full object-cover" onError={(event) => { event.currentTarget.hidden = true; }} /> : <span className="grid h-16 w-16 place-items-center rounded-full bg-orange-100 text-xl font-extrabold text-orange-900">{name.trim().split(/\s+/).slice(0,2).map((part) => part[0]).join('').toUpperCase()}</span>}
             <p className="text-sm text-slate-600">Agrega un enlace público HTTPS para tu foto.</p>
           </div>
           <Input label="Nombre" value={name} onChange={(e) => setName(e.target.value)} error={nameErr} data-testid="profile-name" />
@@ -123,6 +124,12 @@ export default function Profile() {
           <Input label="URL de foto de perfil" type="url" value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder="https://…" hint="La imagen debe estar alojada públicamente en HTTPS." />
           <div><Button onClick={saveProfile} data-testid="profile-save">Guardar cambios</Button></div>
         </div>
+      </section>
+
+      <section aria-labelledby="appearance-title">
+        <h2 id="appearance-title" className="text-2xl font-extrabold">Apariencia</h2>
+        <p className="mb-4 mt-1 text-slate-600">Elige un tema. Se guarda en este dispositivo y se aplica a toda la app.</p>
+        <ThemeOptions layout="grid" />
       </section>
 
       {isClient && (

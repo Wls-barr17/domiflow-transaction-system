@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run themes && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "themes": "node scripts/generate-themes.mjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.1",

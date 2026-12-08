@@ -49,3 +49,18 @@ export const PAYMENT_METHODS = [
   { id: 'PSE', label: 'PSE / Transferencia' },
   { id: 'EFECTIVO', label: 'Efectivo (simulado)' },
 ];
+
+// Only same-app paths for the role are valid post-login targets. Rejects
+// protocol-relative ("//evil.com") and absolute URLs to avoid open redirects.
+const ROLE_PREFIX = { CLIENTE: '/cliente', COMERCIO: '/comercio', REPARTIDOR: '/repartidor', ADMINISTRADOR: '/admin' };
+const SHARED_PATHS = ['/perfil', '/notificaciones'];
+export function safeRedirect(from, role) {
+  if (typeof from !== 'string' || !from.startsWith('/') || from.startsWith('//') || from.includes('\\')) return homeFor(role);
+  const prefix = ROLE_PREFIX[role];
+  const allowed = SHARED_PATHS.includes(from) || (prefix && (from === prefix || from.startsWith(`${prefix}/`)));
+  return allowed ? from : homeFor(role);
+}
+
+export const PASSWORD_RULE = 'Entre 8 y 72 caracteres, con al menos una letra y un número';
+export const passwordError = (value) =>
+  value.length < 8 || value.length > 72 || !/[A-Za-zÀ-ÿ]/.test(value) || !/\d/.test(value) ? PASSWORD_RULE : '';

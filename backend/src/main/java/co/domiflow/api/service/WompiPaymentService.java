@@ -1,7 +1,7 @@
 package co.domiflow.api.service;
 
-import static co.domiflow.api.ApiErrors.ApiException;
-
+import co.domiflow.api.common.Roles;
+import co.domiflow.api.error.ApiException;
 import co.domiflow.api.security.UserPrincipal;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class WompiPaymentService {
   private final JdbcTemplate db;
   private final ObjectMapper json;
+  private final NotificationService notifications;
   private final String environment;
   private final String publicKey;
   private final String integritySecret;
@@ -34,6 +35,7 @@ public class WompiPaymentService {
   public WompiPaymentService(
       JdbcTemplate db,
       ObjectMapper json,
+      NotificationService notifications,
       @Value("${domiflow.wompi.environment:sandbox}") String environment,
       @Value("${domiflow.wompi.public-key:}") String publicKey,
       @Value("${domiflow.wompi.integrity-secret:}") String integritySecret,
@@ -41,6 +43,7 @@ public class WompiPaymentService {
       @Value("${domiflow.cors.allowed-origin:http://localhost:5173}") String frontendOrigin) {
     this.db = db;
     this.json = json;
+    this.notifications = notifications;
     this.environment = environment.trim().toLowerCase(Locale.ROOT);
     this.publicKey = publicKey.trim();
     this.integritySecret = integritySecret.trim();
@@ -166,15 +169,16 @@ public class WompiPaymentService {
       db.update("insert into payments(order_id,method,amount,status,transaction_reference) values(?,?,?,?,?) on conflict(order_id) do update set method=excluded.method,amount=excluded.amount,status=excluded.status,transaction_reference=excluded.transaction_reference,updated_at=now()",
         payment.get("order_id"), paymentMethod, payment.get("total"), status, reference);
       if ("APROBADO".equals(status) && !"APROBADO".equals(payment.get("payment_status"))) {
-        db.update("insert into notifications(user_id,text) values(?,?)", payment.get("customer_id"), "Wompi confirmó el pago de tu pedido");
+        notifications.notify((UUID) payment.get("customer_id"), "Wompi confirmó el pago de tu pedido");
         UUID merchantOwner = db.queryForObject("select owner_id from merchants where id=?", UUID.class, payment.get("merchant_id"));
-        db.update("insert into notifications(user_id,text) values(?,?)", merchantOwner, "Nuevo pedido pagado #" + payment.get("code"));
+        notifications.notify(merchantOwner, "Nuevo pedido pagado #" + payment.get("code"));
       }
     }
     return Map.of("received", true, "processed", true);
   }
 
-  private boolean isAuthentic(Map<String, Object> event, Map<?, ?> data) {
+  /** Verifies Wompi's event checksum: SHA-256 of the listed properties + timestamp + events secret. */
+  boolean isAuthentic(Map<String, Object> event, Map<?, ?> data) {
     String eventEnvironment = Objects.toString(event.get("environment"), "").toLowerCase(Locale.ROOT);
     if ("sandbox".equals(environment) && !List.of("test", "sandbox").contains(eventEnvironment)) return false;
     if ("production".equals(environment) && !"prod".equals(eventEnvironment)) return false;
@@ -183,7 +187,7 @@ public class WompiPaymentService {
     if (!(rawProperties instanceof List<?> properties) || properties.isEmpty()) return false;
     String timestamp = Objects.toString(event.get("timestamp"), "");
     Object rawChecksum = signature.get("checksum");
-    if (rawChecksum == null) return false;
+    if (rawChecksum == null || properties.size() > 20) return false;
     StringBuilder value = new StringBuilder();
     for (Object path : properties) {
       Object property = resolvePath(data, Objects.toString(path, ""));
@@ -223,7 +227,7 @@ public class WompiPaymentService {
     if (publicKey.isBlank() || integritySecret.isBlank() || eventsSecret.isBlank()) throw fail(HttpStatus.SERVICE_UNAVAILABLE, "Completa las llaves Wompi Sandbox en backend/.env y reinicia Spring Boot");
   }
   private void requireCustomer(UserPrincipal user) {
-    if (!"CLIENTE".equals(user.role())) throw fail(HttpStatus.FORBIDDEN, "Solo un cliente puede pagar un pedido");
+    if (!Roles.CLIENTE.equals(user.role())) throw fail(HttpStatus.FORBIDDEN, "Solo un cliente puede pagar un pedido");
   }
   private ApiException fail(HttpStatus status, String message) { return new ApiException(status, message); }
 }

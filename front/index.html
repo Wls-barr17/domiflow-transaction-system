@@ -1,13 +1,28 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="coral" data-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="DomiFlow: domicilios de restaurantes, mercado y farmacia en Bogotá." />
+    <meta name="theme-color" content="#fffcfa" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>DomiFlow · Domicilios</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛵</text></svg>" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- Apply the saved theme before first paint to avoid a light/dark flash. Keep in sync with lib/theme.js. -->
+    <script>
+      (function () {
+        var themes = { coral: 0, bosque: 0, oceano: 0, noche: 1, aurora: 1 };
+        var pref = 'system';
+        try { pref = localStorage.getItem('domiflow.theme') || 'system'; } catch (e) {}
+        if (!(pref in themes)) pref = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'coral';
+        document.documentElement.dataset.theme = pref;
+        document.documentElement.dataset.mode = themes[pref] ? 'dark' : 'light';
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;600;700&family=Geist:wght@300;400;500;600&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@1&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
   </head>
   <body>
     <div id="root"></div>

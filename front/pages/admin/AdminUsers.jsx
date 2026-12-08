@@ -5,7 +5,7 @@ import { useFetch } from '../../hooks/useFetch';
 import { useToast } from '../../context/ToastContext';
 import { api } from '../../lib/api';
 import { EMAIL_RE } from '../../lib/format';
-import { ROLES } from '../../lib/constants';
+import { passwordError, ROLES } from '../../lib/constants';
 import Button from '../../components/ui/AppButton';
 import Input, { selectCls } from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
@@ -16,7 +16,7 @@ function NewUser({ onSaved, onCancel }) {
   const [f, setF] = useState({ name: '', email: '', password: '', role: 'CLIENTE' });
   const [touched, setTouched] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const errs = { name: f.name.trim().length < 3 ? 'Escribe el nombre completo' : '', email: !EMAIL_RE.test(f.email) ? 'Correo no válido' : '', password: f.password.length < 8 ? 'Mínimo 8 caracteres' : '' };
+  const errs = { name: f.name.trim().length < 3 ? 'Escribe el nombre completo' : '', email: !EMAIL_RE.test(f.email) ? 'Correo no válido' : '', password: passwordError(f.password) };
   const save = async () => {
     setTouched(true);
     if (Object.values(errs).some(Boolean)) return;

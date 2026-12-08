@@ -13,7 +13,7 @@ export default function Modal({ open, onClose, title, children }) {
 
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      data-testid="modal" className="w-full max-w-lg rounded-2xl p-0 shadow-2xl backdrop:bg-slate-900/50">
+      data-testid="modal" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/50 backdrop:backdrop-blur-sm">
       {open && (
         <div className="p-6">
           <div className="mb-4 flex items-center justify-between gap-4">
